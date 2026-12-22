@@ -148,10 +148,17 @@ class TILEFeatures:
     distribution, for a linear learner.
     """
 
-    def __init__(self, window=None, native_categories=False, power_transform=False):
+    def __init__(
+        self,
+        window=None,
+        native_categories=False,
+        power_transform=False,
+        target_encoding=True,
+    ):
         self.window = window
         self.native_categories = native_categories
         self.power_transform = power_transform
+        self.target_encoding = target_encoding
 
     def fit_transform(self, X, y, embeddings, task):
         from skrub import TableVectorizer
@@ -172,10 +179,13 @@ class TILEFeatures:
             else np.empty((len(X), 0))
         )
 
-        self.target_encoder_ = TargetEncoder()
-        encoded = self.target_encoder_.fit_transform(
-            X[self.string_columns_], y, task
-        )
+        if self.target_encoding:
+            self.target_encoder_ = TargetEncoder()
+            encoded = self.target_encoder_.fit_transform(
+                X[self.string_columns_], y, task
+            )
+        else:
+            encoded = np.empty((len(X), 0))
 
         self.categories_ = []
         if self.native_categories:
@@ -220,7 +230,10 @@ class TILEFeatures:
             if others.shape[1] > 0
             else np.empty((len(X), 0))
         )
-        encoded = self.target_encoder_.transform(X[self.string_columns_])
+        if self.target_encoding:
+            encoded = self.target_encoder_.transform(X[self.string_columns_])
+        else:
+            encoded = np.empty((len(X), 0))
         return self._assemble(reduced, numbers, encoded, X)
 
     def _assemble(self, reduced, numbers, encoded, X):

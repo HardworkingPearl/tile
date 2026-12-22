@@ -7,6 +7,15 @@ minor version (0.x.0) may change the API.
 
 ## [Unreleased]
 
+### Added
+
+- A learner can run without the target encoding of the string columns:
+  `Learner(..., target_encoding=False)`, `TILEFeatures(target_encoding=False)`
+  and `TILE(target_encoding=False)`. `scripts/feature_window.py
+  --no-target-encoding` runs the budget sweep without it.
+- Learner: TabPOINT (`tabpoint`), with its feature window, without the target
+  encoding, and the extra `tabpoint`.
+
 ## [0.2.1] - 2026-11-27
 
 ### Fixed

@@ -187,6 +187,7 @@ the table.
 | Seldon | `seldon` | 200 to 500 | ✓ |
 | Seldon-mini | `seldon-mini` | 200 to 500 | ✓ |
 | InPriora | `inpriora` | 200 to 800 | ✓ |
+| TabPOINT | `tabpoint` | 300 to 1,200 | ✓ |
 | KumoTabular (small, medium, large) | `kumo-small`, `kumo-medium`, `kumo-large` | 200 to 600 | ✓ |
 | RealMLP | `realmlp` | none | |
 | XGBoost | `xgboost` | none | |
@@ -362,7 +363,11 @@ the best budget. The window is the run of budgets around the best one whose
 mean ratio over the tables, minus one standard error, is within 1% of the best.
 
 The script prints the window and the line to put in `LEARNERS`, such as
-`"my-tfm": Learner((200, 600), True)`. If the window reaches the smallest or
+`"my-tfm": Learner((200, 600), True)`. A learner also gets an out-of-fold
+target encoding of the string columns. To see whether it is better without
+it, run the sweep again with `--no-target-encoding`: when the mean error at
+the best budget is lower, declare the learner with `target_encoding=False`
+and the window of that run (TabPOINT is declared this way). If the window reaches the smallest or
 the largest budget, its bound may lie beyond: run more with `--budgets`. The
 score of each split is saved to `results/feature_window/<llm>/<learner>/`, and
 a split already done is skipped.

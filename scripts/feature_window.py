@@ -8,7 +8,9 @@ holds, with the whole input of the learner pinned to each budget in turn (see
 that gives it to the learner in `LEARNERS`.
 
 The learner must be in `LEARNERS` (tile/learners.py) and `make_learner`: add
-it there first, without a window. The embeddings of the tables missing from
+it there first, without a window. `--no-target-encoding` runs the same sweep
+without the target encoding of the string columns, saved apart, to see whether
+the learner is better without it. The embeddings of the tables missing from
 `<embeddings_dir>/<llm>` are extracted first. The score of each split is saved
 to `<results_dir>/feature_window/<llm>/<learner>/<table>_<budget>_<split>.csv`,
 and a split already done is skipped.
@@ -25,7 +27,7 @@ from tile.embeddings import Embeddings, embed_table, save
 from tile.evaluation import evaluate_split, splits
 from tile.learners import LEARNERS
 from tile.llms import DEFAULT_LLM, load
-from tile.probing import BUDGETS, PROBING_TABLES, feature_window, score
+from tile.probing import BUDGETS, MIN_ERROR, PROBING_TABLES, feature_window, score
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -40,6 +42,11 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--data_dir", default="data/tile", help="The TILE benchmark (default: data/tile)."
+    )
+    parser.add_argument(
+        "--no-target-encoding",
+        action="store_true",
+        help="Leave the target encoding of the string columns out of the input.",
     )
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--models_dir", default="models")
@@ -68,7 +75,8 @@ if __name__ == "__main__":
             save(path, embeddings, X.columns, llm=args.llm, **stats)
     del llm
 
-    results_dir = Path(args.results_dir) / "feature_window" / args.llm / args.learner
+    run = args.learner + ("_no_target_encoding" if args.no_target_encoding else "")
+    results_dir = Path(args.results_dir) / "feature_window" / args.llm / run
     results_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     for name, (table, target, task, _) in tables.items():
@@ -92,6 +100,7 @@ if __name__ == "__main__":
                         task,
                         args.device,
                         window=(budget, budget),
+                        target_encoding=False if args.no_target_encoding else None,
                     )
                     row = {"table": name, "budget": budget, "split": split, **result}
                     pd.DataFrame([row]).to_csv(path, index=False)
@@ -102,7 +111,10 @@ if __name__ == "__main__":
     scores = results.groupby(["table", "budget"])["score"].mean().unstack()
     best, window, mean, se = feature_window(scores)
 
-    print(f"{args.learner}, {len(scores)} tables: best budget {best}")
+    print(f"{run}, {len(scores)} tables: best budget {best}")
+    # To compare two runs of a learner: the geometric mean over the tables
+    error = np.exp(np.log((1 - scores[best]).clip(lower=MIN_ERROR)).mean())
+    print(f"  mean error at the best budget: {error:.4f}")
     print("  budget             " + "".join(f"{b:>7d}" for b in mean.index))
     print("  error vs best (%)  " + "".join(f"{100 * np.expm1(m):>+7.1f}" for m in mean))
     print("  s.e. (log, x100)   " + "".join(f"{100 * s:>7.1f}" for s in se))
@@ -117,5 +129,6 @@ if __name__ == "__main__":
     print(
         f"The feature window of {args.learner}: {window[0]} to {window[1]}. "
         "In `LEARNERS` (tile/learners.py):\n"
-        f'    "{args.learner}": Learner({window}, {native}),'
+        f'    "{args.learner}": Learner({window}, {native}'
+        + (", target_encoding=False)," if args.no_target_encoding else "),")
     )

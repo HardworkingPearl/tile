@@ -32,15 +32,24 @@ class TILE:
     window : tuple, optional
         The feature window, a (lower, upper) number of features, in place of
         that of the learner in `LEARNERS`.
+    target_encoding : bool, optional
+        Whether the learner gets the target encoding of the string columns,
+        in place of the setting of the learner in `LEARNERS`.
     """
 
     def __init__(
-        self, learner="tabpfn-2.5", task="classification", device="cuda", window=None
+        self,
+        learner="tabpfn-2.5",
+        task="classification",
+        device="cuda",
+        window=None,
+        target_encoding=None,
     ):
         self.learner = learner
         self.task = task
         self.device = device
         self.window = window
+        self.target_encoding = target_encoding
 
     def fit(self, X, y, embeddings):
         learner = resolve_learner(self.learner)
@@ -55,6 +64,11 @@ class TILE:
             spec.window if self.window is None else self.window,
             spec.native_categories,
             power_transform=learner == "ridge",
+            target_encoding=(
+                spec.target_encoding
+                if self.target_encoding is None
+                else self.target_encoding
+            ),
         )
         Z = self.features_.fit_transform(X, y, embeddings, self.task)
         params = tune_xgboost(Z, y, self.task) if learner == "xgboost" else {}

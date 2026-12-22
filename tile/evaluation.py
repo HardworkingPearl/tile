@@ -96,18 +96,28 @@ def _gpu_peak(device):
 
 
 def evaluate_split(
-    X, y, train, test, embeddings, learner, task, device="cuda", window=None
+    X,
+    y,
+    train,
+    test,
+    embeddings,
+    learner,
+    task,
+    device="cuda",
+    window=None,
+    target_encoding=None,
 ):
     """Fit TILE on the `train` rows, and score it on the `test` rows.
 
     `X` is the table without its target, `y` the target (class indices for a
     classification), and `embeddings` the cell embeddings of the table.
-    `window` replaces the feature window of the learner.
+    `window` replaces the feature window of the learner, and
+    `target_encoding` its setting for the target encoding.
     Besides the scores, the result holds the times of the fit and of the
     predictions, the share of the extraction time of the embeddings that
     falls on the rows used, and the peak GPU memory of the learner.
     """
-    tile = TILE(learner, task, device, window)
+    tile = TILE(learner, task, device, window, target_encoding)
     _reset_gpu_peak(device)
 
     start = time.perf_counter()
